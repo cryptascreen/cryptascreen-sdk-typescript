@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 - 2026-12-04
+
+### Added
+- Score explanation on `ScreeningResponse`: `scoreBreakdown` (per-layer contributions, reasons, caps and the arithmetic behind `riskScore`), `breakdownVersion` and `notAnalyzed` (layers or capabilities that were not analyzed; never a low-risk result). New types `ScoreBreakdown`, `ScoreLayerContribution`, `ScoreReason`, `ScoreArithmetic` and `NotAnalyzedItem`.
+- Score levels applied to a result: `thresholdOutcome` (`BELOW`, `REVIEW`, `BLOCK`), `thresholdOutcomeReason` and `thresholds` (`ThresholdsApplied`).
+- Score levels are read with `settings.getScoreThresholds()` and `settings.getScoreThresholdAudit()`. The public API has no call to change them with an API key, so the SDK does not wrap one.
+- All new fields are optional and unknown fields are kept.
+
 ## 0.3.2 - 2026-11-24
 
 Requires Node.js 20 or 22.

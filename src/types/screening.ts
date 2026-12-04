@@ -223,6 +223,136 @@ export interface ScreeningResponse {
    * never stored with the evaluation, never in webhooks. A vendor failure only changes that layer's `status`.
    */
   vendorLayers?: VendorLayer[] | null;
+  // Additive fields (wallet rating phase 1: score explanation and score levels)
+  /** The score split by layer. Null only for results stored under an older scoring version. */
+  scoreBreakdown?: ScoreBreakdown | null;
+  /** Version of the score explanation. Null only when `scoreBreakdown` is null. */
+  breakdownVersion?: string | null;
+  /** Every layer or capability that was not analyzed for this address and chain. Empty when everything was analyzed. */
+  notAnalyzed?: NotAnalyzedItem[];
+  /** BELOW, REVIEW or BLOCK, from your organization's score levels. Null when no score was determined. */
+  thresholdOutcome?: ThresholdOutcome | (string & {}) | null;
+  /** Machine-readable reason of `thresholdOutcome`, for example SANCTIONS_BLOCKING_MATCH or SCORE_UNDETERMINED. */
+  thresholdOutcomeReason?: string | null;
+  /** The score levels that were applied. */
+  thresholds?: ThresholdsApplied | null;
+}
+
+/** Outcome of the score levels. Unknown future values may appear. */
+export type ThresholdOutcome = "BELOW" | "REVIEW" | "BLOCK";
+
+/** Layers of the score explanation, in the fixed order of `ScoreBreakdown.layers`. */
+export type ScoreLayerName = "SANCTIONS" | "SPECIAL_MEASURES" | "THREAT_INTEL" | "ENTITY_LABELS" | "ON_CHAIN";
+
+/** How the score was determined. Unknown future values may appear. */
+export type ScoreMethod =
+  | "BLOCKING_OVERRIDE"
+  | "SANCTIONS_FLOOR"
+  | "INDICATOR_SUM"
+  | "NO_SCORED_FINDINGS"
+  | "UNDETERMINED";
+
+/** Status of one layer in the score explanation. Unknown future values may appear. */
+export type ScoreLayerStatus = "COMPLETE" | "PARTIAL" | "NOT_ANALYZED" | "NOT_CONFIGURED";
+
+/** Why a layer contribution was limited. Unknown future values may appear. */
+export type ScoreCapReason =
+  | "BLOCKING_OVERRIDE"
+  | "SANCTIONS_FLOOR"
+  | "INDICATORS_EXCEED_FLOOR"
+  | "ADVERSE_CAP"
+  | "CONTEXT_CAP"
+  | "NON_BLOCKING_MAX";
+
+/** Per-layer explanation of `riskScore`. When `riskScore` is not null the layer contributions add up to `arithmetic.total`. */
+export interface ScoreBreakdown {
+  /** How the score was determined. */
+  method?: ScoreMethod | (string & {});
+  /** The score. Equals `ScreeningResponse.riskScore`. */
+  riskScore?: number | null;
+  /** One entry for each of the five layers, in a fixed order. */
+  layers?: ScoreLayerContribution[];
+  /** How the contributions combine into the score. */
+  arithmetic?: ScoreArithmetic;
+}
+
+/** What one layer contributed to the score. */
+export interface ScoreLayerContribution {
+  layer?: ScoreLayerName | (string & {});
+  status?: ScoreLayerStatus | (string & {});
+  /** Reason code when the status is not COMPLETE. Same codes as `NotAnalyzedItem.reason`. */
+  statusReason?: string | null;
+  /** True when the findings of this layer were counted. */
+  counted?: boolean;
+  /** Number of findings in this layer. */
+  findings?: number;
+  /** Points of the counted findings before any limit was applied. */
+  rawPoints?: number;
+  /** Points of the score that come from this layer. */
+  contribution?: number;
+  /** True when the contribution is lower than `rawPoints`. */
+  capped?: boolean;
+  /** Reasons the contribution was limited. */
+  cappedBy?: (ScoreCapReason | (string & {}))[];
+  /** The five largest reasons of this layer, largest first. */
+  reasons?: ScoreReason[];
+}
+
+/** One reason that contributed points to a layer. */
+export interface ScoreReason {
+  /** Machine-readable reason code. */
+  code?: string;
+  /** Type of the finding the reason comes from. */
+  flagType?: string;
+  points?: number;
+  /** True when the points were counted. */
+  counted?: boolean;
+  /** True when the reason is context only and cannot establish a finding on its own. */
+  contextOnly?: boolean;
+  /** Key for a localized text of the reason. */
+  textKey?: string;
+  /** Values for the text of the reason, as codes and numbers. Your application provides the wording. */
+  params?: Record<string, unknown> | null;
+}
+
+/** How the layer contributions combine into `riskScore`, as plain numbers. */
+export interface ScoreArithmetic {
+  /** The calculation used, as text. */
+  formula?: string;
+  adverseRaw?: number;
+  adverseCap?: number;
+  adverseApplied?: number;
+  contextRaw?: number;
+  contextCap?: number;
+  contextApplied?: number;
+  indicatorTotal?: number;
+  blockingScore?: number;
+  sanctionsFloor?: number;
+  nonBlockingMax?: number;
+  sumOfContributions?: number;
+  /** The resulting score. Equals `riskScore`. Null when no score was determined. */
+  total?: number | null;
+}
+
+/** A layer or capability that was not analyzed for the address and chain. This is never a low-risk result. */
+export interface NotAnalyzedItem {
+  layer?: ScoreLayerName | (string & {});
+  /** Capability that was not available. */
+  capability?: string | null;
+  /** Why it was not analyzed, for example CHAIN_NOT_ANALYZED, CAPABILITY_MISSING, PROVIDER_UNAVAILABLE or NOT_CONFIGURED. */
+  reason?: string;
+  /** Key for a localized text of the reason. */
+  textKey?: string;
+}
+
+/** The score levels that were applied to a result. */
+export interface ThresholdsApplied {
+  reviewAt?: number;
+  blockAt?: number;
+  /** DEFAULT when standard levels applied, TENANT when your own applied. */
+  source?: string;
+  /** Version of your levels. 0 when the standard levels applied. */
+  version?: number;
 }
 
 /** Status of one vendor layer. Unknown future values may appear: read them as "no vendor result". */

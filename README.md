@@ -131,6 +131,26 @@ Native transfers can be protocol income (block or uncle reward, miner fee, withd
 - `WalletTransaction.tokenId`: the ERC-1155 token id of an NFT transfer (`category` is `token`, `amount` is units of that id); otherwise null.
 - `WalletCategoryFlow.protocolIncome` (RECEIVED flow only; null for SENT): protocol income as its own line. It is part of the received total, so it dilutes every share, but it belongs to no category. Its `state` is the coverage of the read that produced it (`PARTIAL` while the miner-kinds feed is not confirmed for the chain).
 
+### Score explanation and score levels
+
+A single-address result explains its score per layer and says which layers were not analyzed. A layer that was not analyzed is never a low-risk result.
+
+```typescript
+const result = await client.screening.screenAddress({ address, chain: "ethereum" });
+result.scoreBreakdown?.layers?.forEach((l) => {
+  l.layer;          // "SANCTIONS" | "SPECIAL_MEASURES" | "THREAT_INTEL" | "ENTITY_LABELS" | "ON_CHAIN"
+  l.status;         // "COMPLETE" | "PARTIAL" | "NOT_ANALYZED" | "NOT_CONFIGURED"
+  l.contribution;   // points this layer adds to riskScore
+  l.reasons;        // the largest reasons, with codes and params (your application provides the wording)
+});
+result.notAnalyzed;           // layers or capabilities that were not analyzed, with a reason code
+result.thresholdOutcome;      // "BELOW" | "REVIEW" | "BLOCK", from your organization's score levels
+result.thresholds;            // the levels that were applied
+```
+
+- `scoreBreakdown` is null for results stored under an older scoring version. Every new field is optional and unknown fields are kept.
+- Read your organization's score levels with `client.settings.getScoreThresholds()` and their history with `getScoreThresholdAudit()`. Changing them needs a signed-in tenant administrator in the app.
+
 ### Vendor layers (your own Chainalysis or Elliptic key)
 
 If you store your own Chainalysis or Elliptic key in the app (paid plans), each enabled vendor's own rating of the address is returned as a separate, attributed layer.
@@ -158,7 +178,7 @@ await client.auth.me();                       // the calling identity (authMetho
 await client.capabilities.get();              // chains the API accepts + live layer state
 
 // Settings: read-only with an API key
-await client.settings.getScoreThresholds();   // review / block thresholds (defaults 40 / 70)
+await client.settings.getScoreThresholds();   // review / block score levels of your organization
 await client.settings.getScoreThresholdAudit(limit?);
 await client.settings.getNameMatching();      // CONSERVATIVE | BALANCED | STRICT (default CONSERVATIVE)
 await client.settings.getNameMatchingAudit(limit?);
