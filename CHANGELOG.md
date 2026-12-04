@@ -2,7 +2,7 @@
 
 ## 0.4.1 - 2026-12-04
 
-- No code changes from 0.4.0. Republished to update the package's registry maintainer contact.
+Maintenance release. No API changes.
 
 ## 0.4.0 - 2026-12-04
 
